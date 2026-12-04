@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/Button";
 import {
   Package,
   Send,
-  Trash2,
   ChevronRight,
   Clock,
   MapPin,
@@ -178,11 +177,12 @@ export default async function DashboardPage() {
                           >
                             View
                           </Link>
-                          {/* Note: Mark as Given and Delete functionality require Client Component wrapper or Server Actions */}
-                          <div className="flex items-center gap-2 opacity-50 cursor-not-allowed" title="Actions available in full version">
-                             <Trash2 className="w-3 h-3" />
-                             <span className="text-[10px]">Manage</span>
-                          </div>
+                          <Link
+                            href={`/dashboard/manage/${item.id}`}
+                            className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline px-3 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
+                          >
+                            Manage
+                          </Link>
                         </div>
                       </div>
                     );

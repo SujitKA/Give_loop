@@ -65,6 +65,80 @@ export async function createItemRequestAction(
   return { success: true };
 }
 
+export async function updateRequestAction(
+  prevState: RequestActionResult | null,
+  formData: FormData
+): Promise<RequestActionResult> {
+  const requestId = formData.get("requestId") as string;
+  const action = formData.get("action") as string; // "accept" or "decline"
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "You must be signed in to manage requests" };
+  }
+
+  // Fetch the request and verify the current user is the item's donor
+  const { data: request } = await supabase
+    .from("item_requests")
+    .select("*, item:items(donor_id, status)")
+    .eq("id", requestId)
+    .single();
+
+  if (!request) {
+    return { error: "Request not found" };
+  }
+
+  if (request.item.donor_id !== user.id) {
+    return { error: "You are not authorized to manage this request" };
+  }
+
+  if (action === "accept") {
+    // Accept this request
+    const { error } = await supabase
+      .from("item_requests")
+      .update({ status: "Accepted" })
+      .eq("id", requestId);
+
+    if (error) {
+      return { error: error.message };
+    }
+
+    // Mark the item as Reserved
+    await supabase
+      .from("items")
+      .update({ status: "Reserved" })
+      .eq("id", request.item_id);
+
+    // Decline all other pending requests for this item
+    await supabase
+      .from("item_requests")
+      .update({ status: "Declined" })
+      .eq("item_id", request.item_id)
+      .eq("status", "Pending")
+      .neq("id", requestId);
+  } else if (action === "decline") {
+    const { error } = await supabase
+      .from("item_requests")
+      .update({ status: "Declined" })
+      .eq("id", requestId);
+
+    if (error) {
+      return { error: error.message };
+    }
+  } else {
+    return { error: "Invalid action" };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath(`/dashboard/manage/${request.item_id}`);
+  revalidatePath(`/items/${request.item_id}`);
+  return { success: true };
+}
+
 export async function createReportAction(
   prevState: RequestActionResult | null,
   formData: FormData
