@@ -246,15 +246,17 @@ CREATE POLICY "Authenticated users can create requests"
     );
 
 DROP POLICY IF EXISTS "Donors and requesters can update requests" ON public.item_requests;
-CREATE POLICY "Donors and requesters can update requests"
+
+-- Only the item's donor can update a request (accept, decline, or any other change).
+-- Requesters cannot update their own requests after creation, which prevents a
+-- requester from flipping their own Pending request to Accepted.
+CREATE POLICY "Donors can update requests for their items"
     ON public.item_requests FOR UPDATE
     TO authenticated
     USING (
-        auth.uid() = requester_id OR
         auth.uid() IN (SELECT donor_id FROM public.items WHERE public.items.id = item_requests.item_id)
     )
     WITH CHECK (
-        auth.uid() = requester_id OR
         auth.uid() IN (SELECT donor_id FROM public.items WHERE public.items.id = item_requests.item_id)
     );
 

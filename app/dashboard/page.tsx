@@ -139,12 +139,13 @@ export default async function DashboardPage() {
                         key={item.id}
                         className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                        <div className="flex flex-col gap-2 w-full min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium text-slate-900 dark:text-white truncate max-w-[200px]">
+                            <span className="text-sm font-medium text-slate-900 dark:text-white truncate">
                               {item.title}
                             </span>
                             <Badge
+                              className="shrink-0"
                               variant={
                                 item.status === "Available"
                                   ? "success"
@@ -156,21 +157,23 @@ export default async function DashboardPage() {
                               {item.status}
                             </Badge>
                           </div>
-                          <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                            <MapPin className="w-3 h-3 shrink-0" />
-                            <span>{item.city}</span>
-                          </div>
-                          <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                            <Clock className="w-3 h-3 shrink-0" />
-                            <span>{formatRelativeTime(item.created_at)}</span>
-                          </div>
-                          {pendingCount > 0 && (
-                            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 text-xs font-medium border border-amber-100 dark:border-amber-900">
-                              {pendingCount} pending request{pendingCount > 1 ? "s" : ""}
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                            <div className="flex items-center gap-1">
+                              <MapPin className="w-3 h-3 shrink-0" />
+                              <span>{item.city}</span>
                             </div>
-                          )}
+                            <div className="flex items-center gap-1">
+                              <Clock className="w-3 h-3 shrink-0" />
+                              <span>{formatRelativeTime(item.created_at)}</span>
+                            </div>
+                            {pendingCount > 0 && (
+                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 text-xs font-medium border border-amber-100 dark:border-amber-900">
+                                {pendingCount} pending request{pendingCount > 1 ? "s" : ""}
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0">
                           <Link
                             href={`/items/${item.id}`}
                             className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline px-3 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
@@ -231,47 +234,50 @@ export default async function DashboardPage() {
                     return (
                       <div
                         key={req.id}
-                        className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col gap-4"
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                          <div>
-                            <span className="text-sm font-medium text-slate-900 dark:text-white truncate max-w-[200px]">
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 w-full min-w-0">
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm font-medium text-slate-900 dark:text-white truncate block">
                               Requested: {item?.title || "Unknown Item"}
                             </span>
-                            <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                            <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 mt-1">
                               <MapPin className="w-3 h-3 shrink-0" />
                               <span>{item?.city || "—"}</span>
                             </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-2 italic">
+                              "{req.message}"
+                            </div>
                           </div>
                           <span
-                            className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${statusColor}`}
+                            className={`shrink-0 text-xs font-medium px-2.5 py-0.5 rounded-full border ${statusColor}`}
                           >
                             {req.status}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
                           {item && (
                             <Link
                               href={`/items/${item.id}`}
                               className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline px-3 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
                             >
-                              View Item <ChevronRight className="w-3 h-3 ml-1" />
+                              View Item <ChevronRight className="w-3 h-3 ml-1 inline" />
                             </Link>
                           )}
                         </div>
                         {req.status === "Accepted" && item?.donor && (
-                          <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs">
+                          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-start gap-3">
+                            <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                               {item.donor.full_name?.[0]?.toUpperCase() || "U"}
                             </div>
-                            <div className="flex flex-col gap-1">
+                            <div className="flex flex-col gap-1 min-w-0">
                               <span className="text-sm font-medium text-slate-900 dark:text-white">
                                 Donor contact revealed
                               </span>
                               <span className="text-xs text-slate-500 dark:text-slate-400">
                                 {item.donor.city}
                               </span>
-                              <span className="text-xs text-slate-500 dark:text-slate-400">
+                              <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                 Phone: {item.donor.phone || "Not provided"}
                               </span>
                             </div>
