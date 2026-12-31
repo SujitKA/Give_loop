@@ -10,9 +10,26 @@ import { ChevronLeft, Mail, User, Clock, MapPin, Phone } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { formatRelativeTime } from "@/lib/utils";
 
-function getContactPhone(
-  contact: { phone?: string | null } | { phone?: string | null }[] | null | undefined
-): string | null {
+type ContactRelation =
+  | { phone?: string | null }
+  | { phone?: string | null }[]
+  | null
+  | undefined;
+
+interface RequesterProfile {
+  full_name?: string | null;
+  city?: string | null;
+  contact?: ContactRelation;
+}
+
+interface ManageRequestRow {
+  id: string;
+  status: string;
+  message: string;
+  requester?: RequesterProfile | null;
+}
+
+function getContactPhone(contact: ContactRelation): string | null {
   if (!contact) return null;
   const row = Array.isArray(contact) ? contact[0] : contact;
   return row?.phone || null;
@@ -38,7 +55,7 @@ async function getManageData(itemId: string, donorId: string) {
     .eq("item_id", itemId)
     .order("created_at", { ascending: true });
 
-  return { item, requests: requests || [] };
+  return { item, requests: (requests || []) as ManageRequestRow[] };
 }
 
 export default async function ManageItemPage({
@@ -71,7 +88,7 @@ export default async function ManageItemPage({
   const handleManageRequest = async (formData: FormData): Promise<void> => {
     "use server";
     // Form actions pass only FormData; prevState defaults to null
-    await updateRequestAction(null as any, formData);
+    await updateRequestAction(null, formData);
   };
 
   return (    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 px-4 py-8">
@@ -138,7 +155,7 @@ export default async function ManageItemPage({
               </div>
             ) : (
               pendingRequests.map((req) => {
-                const requester = req.requester as any;
+                const requester = req.requester;
                 return (
                   <div
                     key={req.id}
@@ -166,7 +183,7 @@ export default async function ManageItemPage({
                           )}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                          "{req.message}"
+                          &ldquo;{req.message}&rdquo;
                         </div>
                       </div>
                     </div>

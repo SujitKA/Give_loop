@@ -1,5 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Item } from "@/types/database";
+import type { Item, Profile } from "@/types/database";
+
+type ItemQueryRow = Omit<Item, "donor"> & {
+  donor?: (Profile & { demo?: unknown }) | null;
+};
 
 export interface ItemFilters {
   category?: string;
@@ -39,7 +43,7 @@ export async function getItems(filters: ItemFilters = {}): Promise<Item[]> {
   const { data, error } = await query;
 
   if (!error && data && data.length > 0) {
-    return (data as any[]).map(item => ({
+    return (data as ItemQueryRow[]).map(item => ({
       ...item,
       donor: item.donor ? {
         ...item.donor,
@@ -62,7 +66,7 @@ export async function getItemById(id: string): Promise<Item | null> {
     .single();
 
   if (!error && data) {
-    const item = data as any;
+    const item = data as ItemQueryRow;
     return {
       ...item,
       donor: item.donor ? {

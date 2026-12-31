@@ -14,9 +14,38 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { formatRelativeTime } from "@/lib/utils";
 
-function getContactPhone(
-  contact: { phone?: string | null } | { phone?: string | null }[] | null | undefined
-): string | null {
+type ContactRelation =
+  | { phone?: string | null }
+  | { phone?: string | null }[]
+  | null
+  | undefined;
+
+interface DashboardDonationItem {
+  id: string;
+  title: string;
+  city: string;
+  status: string;
+  created_at: string;
+  requests?: { status: string }[] | null;
+}
+
+interface DashboardRequestRow {
+  id: string;
+  message: string;
+  status: string;
+  item?: {
+    id: string;
+    title: string;
+    city: string;
+    donor?: {
+      full_name?: string | null;
+      city?: string | null;
+      contact?: ContactRelation;
+    } | null;
+  } | null;
+}
+
+function getContactPhone(contact: ContactRelation): string | null {
   if (!contact) return null;
   const row = Array.isArray(contact) ? contact[0] : contact;
   return row?.phone || null;
@@ -48,8 +77,8 @@ async function getDashboardData() {
 
   return {
     user,
-    myItems: (myItems || []) as any[],
-    myRequests: (myRequests || []) as any[],
+    myItems: (myItems || []) as DashboardDonationItem[],
+    myRequests: (myRequests || []) as DashboardRequestRow[],
   };
 }
 
@@ -137,9 +166,9 @@ export default async function DashboardPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {myItems.map((item: any) => {
+                  {myItems.map((item) => {
                     const pendingCount = (item.requests || []).filter(
-                      (r: any) => r.status === "Pending"
+                      (r) => r.status === "Pending"
                     ).length;
                     return (
                       <div
@@ -238,7 +267,7 @@ export default async function DashboardPage() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {myRequests.map((req: any) => {
+                  {myRequests.map((req) => {
                     const item = req.item;
                     const statusColor =
                       req.status === "Pending"
@@ -263,7 +292,7 @@ export default async function DashboardPage() {
                               <span>{item?.city || "—"}</span>
                             </div>
                             <div className="text-xs text-slate-500 dark:text-slate-400 mt-2 italic">
-                              "{req.message}"
+                              &ldquo;{req.message}&rdquo;
                             </div>
                           </div>
                           <span
