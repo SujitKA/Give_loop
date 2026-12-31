@@ -99,7 +99,6 @@ For Google sign-in, enable Google under **Authentication → Providers**.
 
 ## 🗺️ What’s next
 
-- [ ] Delete a listing from the dashboard
 - [ ] Notifications when a request is accepted
 - [ ] In-app chat
 - [ ] Admin panel for reported listings
