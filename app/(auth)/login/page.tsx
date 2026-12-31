@@ -8,10 +8,12 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { RotateCcw, AlertCircle, Sparkles, Loader2 } from "lucide-react";
+import { isSafeRedirect } from "@/lib/utils";
 
 function LoginForm() {
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirectTo") || "/dashboard";
+  const rawRedirect = searchParams.get("redirectTo");
+  const redirectTo = isSafeRedirect(rawRedirect) ? rawRedirect! : "/dashboard";
   const urlError = searchParams.get("error");
 
   const [email, setEmail] = useState("");

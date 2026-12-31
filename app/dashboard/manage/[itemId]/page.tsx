@@ -4,16 +4,26 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/Button";
 import { updateRequestAction } from "@/lib/actions/requests";
+import { MarkGivenButton } from "@/components/items/MarkGivenButton";
+import { CancelAcceptedButton } from "@/components/items/CancelAcceptedButton";
 import { ChevronLeft, Mail, User, Clock, MapPin, Phone } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { formatRelativeTime } from "@/lib/utils";
+
+function getContactPhone(
+  contact: { phone?: string | null } | { phone?: string | null }[] | null | undefined
+): string | null {
+  if (!contact) return null;
+  const row = Array.isArray(contact) ? contact[0] : contact;
+  return row?.phone || null;
+}
 
 async function getManageData(itemId: string, donorId: string) {
   const supabase = await createClient();
 
   const { data: item, error: itemError } = await supabase
     .from("items")
-    .select("*, donor:profiles(full_name, city, phone)")
+    .select("*, donor:profiles(full_name, city)")
     .eq("id", itemId)
     .single();
 
@@ -23,7 +33,7 @@ async function getManageData(itemId: string, donorId: string) {
   const { data: requests } = await supabase
     .from("item_requests")
     .select(
-      "*, requester:profiles(full_name, city, phone)"
+      "*, requester:profiles(full_name, city, contact:profile_contacts(phone))"
     )
     .eq("item_id", itemId)
     .order("created_at", { ascending: true });
@@ -54,6 +64,9 @@ export default async function ManageItemPage({
 
   const { item, requests } = data;
   const pendingRequests = requests.filter((r) => r.status === "Pending");
+  const acceptedRequest = requests.find((r) => r.status === "Accepted");
+  const cancelledRequests = requests.filter((r) => r.status === "Cancelled");
+  const cancellationCount = item.accepted_cancellation_count ?? 0;
 
   const handleManageRequest = async (formData: FormData): Promise<void> => {
     "use server";
@@ -61,8 +74,7 @@ export default async function ManageItemPage({
     await updateRequestAction(null as any, formData);
   };
 
-  return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 px-4 py-8">
+  return (    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 px-4 py-8">
       <div className="max-w-3xl mx-auto">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
@@ -74,6 +86,14 @@ export default async function ManageItemPage({
             Back to Dashboard
           </Link>
           <div className="flex items-center gap-2">
+            {item.status === "Available" && (
+              <Link
+                href={`/dashboard/edit/${item.id}`}
+                className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
+              >
+                Edit Listing
+              </Link>
+            )}
             <Badge
               variant={
                 item.status === "Available"
@@ -180,6 +200,86 @@ export default async function ManageItemPage({
             )}
           </div>
 
+          {/* Accepted Requester */}
+          {acceptedRequest && (() => {
+            const requesterName = acceptedRequest.requester?.full_name || "Community Member";
+            const requesterPhone = getContactPhone(
+              (acceptedRequest.requester as { contact?: { phone?: string | null } | { phone?: string | null }[] | null } | null)?.contact
+            );
+            return (
+              <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
+                  Accepted Requester
+                </h2>
+                <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/30 flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
+                    {requesterName[0]?.toUpperCase() || "U"}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-sm font-bold text-emerald-900 dark:text-emerald-100 truncate block">
+                      {requesterName}
+                    </span>
+                    <div className="flex items-center gap-4 text-xs text-emerald-800 dark:text-emerald-300 mt-1">
+                      <span className="flex items-center gap-1">
+                        <MapPin className="w-3 h-3" />
+                        {acceptedRequest.requester?.city}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Phone className="w-3 h-3" />
+                        {requesterPhone || "No phone provided"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mark as Given & Cancel Accepted Request Section */}
+                {item.status === "Reserved" && (
+                  <div className="mt-4">
+                    <MarkGivenButton itemId={item.id} status={item.status} />
+                    <CancelAcceptedButton
+                      requestId={acceptedRequest.id}
+                      itemStatus={item.status}
+                      acceptedCancellationCount={cancellationCount}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Cancelled Requests History */}
+          {cancelledRequests.length > 0 && (
+            <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Cancelled Requests ({cancelledRequests.length})
+                </h2>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Cancellations used: {cancellationCount}/2
+                </span>
+              </div>
+              {cancelledRequests.map((req) => {
+                const requester = req.requester as { full_name?: string; city?: string } | null;
+                return (
+                  <div
+                    key={req.id}
+                    className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
+                        {requester?.full_name || "Unknown User"}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Phone access removed
+                      </p>
+                    </div>
+                    <Badge variant="default">Cancelled</Badge>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* Donor contact reveal note */}
           <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4">
             <h3 className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
@@ -190,7 +290,7 @@ export default async function ManageItemPage({
               <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                 When you accept a request, the item status changes to{" "}
                 <span className="font-medium">Reserved</span>, and the requester
-                can view your contact details on the item page.
+                can view your contact details on their Dashboard.
               </p>
             </div>
           </div>

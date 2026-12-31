@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FilterBar } from "@/components/items/FilterBar";
 import { ItemGrid } from "@/components/items/ItemGrid";
 import { getItems } from "@/lib/data/items";
+import { Item } from "@/types/database";
 import {
   RotateCcw,
   Sparkles,
@@ -24,7 +25,15 @@ interface PageProps {
 
 export default async function HomePage({ searchParams }: PageProps) {
   const resolvedParams = await searchParams;
-  const items = await getItems(resolvedParams);
+  let items: Item[];
+  let error: Error | null = null;
+
+  try {
+    items = await getItems(resolvedParams);
+  } catch (err) {
+    error = err instanceof Error ? err : new Error("Failed to load items");
+    items = [];
+  }
 
   const activeCategory = resolvedParams.category || "All Items";
   const hasActiveFilters = Boolean(
@@ -38,7 +47,7 @@ export default async function HomePage({ searchParams }: PageProps) {
     <div className="flex-1 flex flex-col">
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-slate-200/80 dark:border-slate-800/80 bg-gradient-to-b from-emerald-50/50 via-white to-white dark:from-emerald-950/20 dark:via-slate-950 dark:to-slate-950 py-16 sm:py-24 transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px:8 relative z-10">
           <div className="max-w-3xl space-y-6">
             {/* Mission Pill */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-100/80 dark:bg-emerald-950/60 border border-emerald-300/50 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
@@ -106,6 +115,11 @@ export default async function HomePage({ searchParams }: PageProps) {
               {activeCategory === "All Items" ? "Available Giveaways" : `${activeCategory} Giveaways`}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              {error ? (
+                <span className="text-rose-500 dark:text-rose-400">
+                  <strong>Error loading listings.</strong> {error.message}
+                </span>
+              ) : null}
               Showing {items.length} {items.length === 1 ? "item" : "items"}{" "}
               {hasActiveFilters && "matching your filters"}
             </p>

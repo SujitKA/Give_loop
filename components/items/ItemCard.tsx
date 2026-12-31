@@ -60,8 +60,13 @@ export function ItemCard({ item }: ItemCardProps) {
           priority={false}
         />
         {/* Floating Badges */}
-        <div className="absolute top-3 left-3 flex items-center gap-1.5">
+        <div className="absolute top-3 left-3 flex flex-col gap-1.5">
           {getStatusBadge(item.status)}
+          {item.donor?.is_demo && (
+            <Badge variant="info" className="bg-sky-500/80 text-white border-none backdrop-blur-sm">
+              Demo
+            </Badge>
+          )}
         </div>
         <div className="absolute top-3 right-3">
           <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-black/60 text-white backdrop-blur-md">

@@ -12,7 +12,7 @@ export const CONDITIONS = ["Like new", "Good", "Fair"] as const;
 
 export const ITEM_STATUSES = ["Available", "Reserved", "Given"] as const;
 
-export const REQUEST_STATUSES = ["Pending", "Accepted", "Declined"] as const;
+export const REQUEST_STATUSES = ["Pending", "Accepted", "Declined", "Cancelled"] as const;
 
 export const itemSchema = z.object({
   title: z

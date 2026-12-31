@@ -28,6 +28,12 @@ export function formatRelativeTime(dateString: string): string {
   return formatDate(dateString);
 }
 
+export function isSafeRedirect(path: string | null | undefined): boolean {
+  if (!path) return false;
+  // Must start with '/' and NOT '//' (protocol-relative)
+  return path.startsWith('/') && !path.startsWith('//');
+}
+
 /**
  * Client-side image compression using HTML Canvas
  * Resizes max width/height to 1200px and compresses to WebP/JPEG

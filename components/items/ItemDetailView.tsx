@@ -33,6 +33,15 @@ export function ItemDetailView({ item, currentUserId }: ItemDetailViewProps) {
 
   const isOwner = currentUserId && currentUserId === item.donor_id;
   const isAvailable = item.status === "Available";
+  const isDemoItem = item.donor?.is_demo;
+
+  const handleRequestClick = () => {
+    if (isDemoItem) {
+      alert("This is a demo item and cannot be requested.");
+      return;
+    }
+    setRequestModalOpen(true);
+  };
 
   const handleShare = () => {
     if (typeof window !== "undefined") {
@@ -79,6 +88,11 @@ export function ItemDetailView({ item, currentUserId }: ItemDetailViewProps) {
               {item.status === "Given" && <Badge variant="default">Given Away</Badge>}
               <Badge variant="outline">{item.category}</Badge>
               <Badge variant="info">Condition: {item.condition}</Badge>
+              {item.donor?.is_demo && (
+                <Badge variant="info" className="bg-sky-500 text-white border-none">
+                  Demo Listing
+                </Badge>
+              )}
             </div>
 
             {/* Title */}
@@ -140,6 +154,13 @@ export function ItemDetailView({ item, currentUserId }: ItemDetailViewProps) {
                 <p className="text-xs text-slate-500 text-center">
                   You are the donor of this item listing.
                 </p>
+                {item.status === "Available" && (
+                  <Link href={`/dashboard/edit/${item.id}`} className="w-full block">
+                    <Button className="w-full py-3">
+                      Edit Listing
+                    </Button>
+                  </Link>
+                )}
                 <Link href="/dashboard" className="w-full block">
                   <Button variant="outline" className="w-full py-3">
                     Manage in My Dashboard
@@ -149,7 +170,7 @@ export function ItemDetailView({ item, currentUserId }: ItemDetailViewProps) {
             ) : isAvailable ? (
               currentUserId ? (
                 <Button
-                  onClick={() => setRequestModalOpen(true)}
+                  onClick={handleRequestClick}
                   className="w-full py-3.5 text-base gap-2 shadow-md shadow-emerald-600/20"
                 >
                   <Sparkles className="w-4 h-4" />

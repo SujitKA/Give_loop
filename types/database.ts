@@ -9,16 +9,24 @@ export type ItemCondition = "Like new" | "Good" | "Fair";
 
 export type ItemStatus = "Available" | "Reserved" | "Given";
 
-export type RequestStatus = "Pending" | "Accepted" | "Declined";
+export type RequestStatus = "Pending" | "Accepted" | "Declined" | "Cancelled";
 
 export interface Profile {
   id: string;
   full_name: string;
   city: string;
   avatar_url?: string;
-  phone?: string;
   created_at: string;
   updated_at: string;
+  // Secure contact info, only populated if authorized via RLS
+  contact?: ProfileContact;
+  // Demo user identification
+  is_demo?: boolean;
+}
+
+export interface ProfileContact {
+  profile_id: string;
+  phone: string;
 }
 
 export interface Item {
@@ -31,6 +39,7 @@ export interface Item {
   city: string;
   images: string[];
   status: ItemStatus;
+  accepted_cancellation_count: number;
   is_reported: boolean;
   created_at: string;
   updated_at: string;
@@ -44,6 +53,7 @@ export interface ItemRequest {
   requester_id: string;
   message: string;
   status: RequestStatus;
+  auto_declined_by_request_id?: string | null;
   created_at: string;
   updated_at: string;
   // Optional joined item & profile

@@ -29,7 +29,7 @@ EXCEPTION
 END $$;
 
 DO $$ BEGIN
-    CREATE TYPE request_status AS ENUM ('Pending', 'Accepted', 'Declined');
+    CREATE TYPE request_status AS ENUM ('Pending', 'Accepted', 'Declined', 'Cancelled');
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
@@ -60,10 +60,12 @@ CREATE TABLE IF NOT EXISTS public.items (
     city TEXT NOT NULL DEFAULT 'Bengaluru',
     images TEXT[] NOT NULL DEFAULT '{}',
     status item_status NOT NULL DEFAULT 'Available',
+    accepted_cancellation_count INTEGER NOT NULL DEFAULT 0,
     is_reported BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
-    CONSTRAINT max_images_check CHECK (cardinality(images) <= 4)
+    CONSTRAINT max_images_check CHECK (cardinality(images) <= 4),
+    CONSTRAINT items_accepted_cancellation_count_range CHECK (accepted_cancellation_count BETWEEN 0 AND 2)
 );
 
 -- Indexes for performance (search, filters, sort)
@@ -85,6 +87,7 @@ CREATE TABLE IF NOT EXISTS public.item_requests (
     requester_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     message TEXT NOT NULL,
     status request_status NOT NULL DEFAULT 'Pending',
+    auto_declined_by_request_id UUID NULL REFERENCES public.item_requests(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     -- One request per user per item to prevent spamming
@@ -94,6 +97,7 @@ CREATE TABLE IF NOT EXISTS public.item_requests (
 CREATE INDEX IF NOT EXISTS idx_requests_item_id ON public.item_requests(item_id);
 CREATE INDEX IF NOT EXISTS idx_requests_requester_id ON public.item_requests(requester_id);
 CREATE INDEX IF NOT EXISTS idx_requests_status ON public.item_requests(status);
+CREATE INDEX IF NOT EXISTS idx_requests_auto_declined_by ON public.item_requests(auto_declined_by_request_id) WHERE auto_declined_by_request_id IS NOT NULL;
 
 -- ==============================================================================
 -- 6. Reports Table (Anti-spam / Inappropriate listing flag)
@@ -146,6 +150,339 @@ DROP TRIGGER IF EXISTS set_items_updated_at ON public.items;
 CREATE TRIGGER set_items_updated_at
     BEFORE UPDATE ON public.items
     FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
+
+-- Trigger to enforce item edit rules: immutable owner/identity, read-only Given items,
+-- and valid status transitions only.
+CREATE OR REPLACE FUNCTION public.prevent_invalid_item_updates()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+    v_content_changed BOOLEAN;
+    v_in_cancel_fn BOOLEAN;
+BEGIN
+    v_in_cancel_fn :=
+        current_user NOT IN ('authenticated', 'anon')
+        AND current_setting('giveloop.in_cancel_accepted_request', true) = 'true';
+
+    IF NEW.donor_id IS DISTINCT FROM OLD.donor_id THEN
+        RAISE EXCEPTION 'Forbidden: Cannot change the owner of an item.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+        RAISE EXCEPTION 'Forbidden: Cannot modify item identity or created_at.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    v_content_changed :=
+        NEW.title IS DISTINCT FROM OLD.title
+        OR NEW.description IS DISTINCT FROM OLD.description
+        OR NEW.category IS DISTINCT FROM OLD.category
+        OR NEW.condition IS DISTINCT FROM OLD.condition
+        OR NEW.city IS DISTINCT FROM OLD.city
+        OR NEW.images IS DISTINCT FROM OLD.images;
+
+    IF NEW.accepted_cancellation_count IS DISTINCT FROM OLD.accepted_cancellation_count THEN
+        IF NOT (
+            v_in_cancel_fn
+            AND OLD.status = 'Reserved'
+            AND NEW.status = 'Available'
+            AND NOT v_content_changed
+            AND NEW.accepted_cancellation_count = OLD.accepted_cancellation_count + 1
+            AND NEW.accepted_cancellation_count <= 2
+        ) THEN
+            RAISE EXCEPTION 'Forbidden: accepted_cancellation_count cannot be modified or reset directly.'
+                USING ERRCODE = '42501';
+        END IF;
+    END IF;
+
+    IF pg_trigger_depth() > 1
+       AND NEW.is_reported = true
+       AND NOT v_content_changed
+       AND NEW.status IS NOT DISTINCT FROM OLD.status
+       AND NEW.accepted_cancellation_count IS NOT DISTINCT FROM OLD.accepted_cancellation_count THEN
+        RETURN NEW;
+    END IF;
+
+    IF NEW.is_reported IS DISTINCT FROM OLD.is_reported THEN
+        RAISE EXCEPTION 'Forbidden: Cannot modify is_reported directly.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF OLD.status = 'Given' THEN
+        RAISE EXCEPTION 'Forbidden: Given items are read-only and cannot be modified.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF OLD.status = 'Reserved' THEN
+        IF NEW.status = 'Given'
+           AND NOT v_content_changed
+           AND NEW.accepted_cancellation_count IS NOT DISTINCT FROM OLD.accepted_cancellation_count THEN
+            RETURN NEW;
+        END IF;
+
+        IF NEW.status = 'Available'
+           AND NOT v_content_changed
+           AND v_in_cancel_fn
+           AND NEW.accepted_cancellation_count = OLD.accepted_cancellation_count + 1
+           AND NEW.accepted_cancellation_count <= 2 THEN
+            RETURN NEW;
+        END IF;
+
+        RAISE EXCEPTION 'Forbidden: Reserved items cannot be edited or reverted directly.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF OLD.status = 'Available' THEN
+        IF NEW.status = 'Available' THEN
+            RETURN NEW;
+        END IF;
+        IF NEW.status = 'Reserved' AND NOT v_content_changed THEN
+            RETURN NEW;
+        END IF;
+        IF NEW.status = 'Given' THEN
+            RAISE EXCEPTION 'Forbidden: Cannot change an Available item directly to Given.'
+                USING ERRCODE = '42501';
+        END IF;
+        RAISE EXCEPTION 'Forbidden: Cannot change item status while editing item details.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS prevent_invalid_item_updates ON public.items;
+CREATE TRIGGER prevent_invalid_item_updates
+    BEFORE UPDATE ON public.items
+    FOR EACH ROW EXECUTE FUNCTION public.prevent_invalid_item_updates();
+
+CREATE OR REPLACE FUNCTION public.prevent_invalid_request_updates()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+    v_item_status public.item_status;
+    v_in_cancel_fn BOOLEAN;
+BEGIN
+    v_in_cancel_fn :=
+        current_user NOT IN ('authenticated', 'anon')
+        AND current_setting('giveloop.in_cancel_accepted_request', true) = 'true';
+
+    IF NEW.id IS DISTINCT FROM OLD.id
+       OR NEW.item_id IS DISTINCT FROM OLD.item_id
+       OR NEW.requester_id IS DISTINCT FROM OLD.requester_id
+       OR NEW.message IS DISTINCT FROM OLD.message
+       OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+        RAISE EXCEPTION 'Forbidden: Cannot modify immutable request fields.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT status INTO v_item_status
+    FROM public.items
+    WHERE id = OLD.item_id;
+
+    IF v_in_cancel_fn THEN
+        IF OLD.status = 'Accepted'
+           AND NEW.status = 'Cancelled'
+           AND NEW.auto_declined_by_request_id IS NULL
+           AND v_item_status = 'Reserved' THEN
+            RETURN NEW;
+        END IF;
+
+        IF OLD.status = 'Declined'
+           AND OLD.auto_declined_by_request_id IS NOT NULL
+           AND NEW.status = 'Pending'
+           AND NEW.auto_declined_by_request_id IS NULL
+           AND v_item_status = 'Reserved' THEN
+            RETURN NEW;
+        END IF;
+
+        RAISE EXCEPTION 'Forbidden: Invalid request transition inside cancel_accepted_request.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF v_item_status = 'Given' THEN
+        IF current_user NOT IN ('authenticated', 'anon')
+           AND OLD.status = 'Pending'
+           AND NEW.status = 'Declined'
+           AND NEW.auto_declined_by_request_id IS NULL THEN
+            RETURN NEW;
+        END IF;
+
+        RAISE EXCEPTION 'Forbidden: Requests for a Given item cannot be modified.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF OLD.status = 'Cancelled' THEN
+        RAISE EXCEPTION 'Forbidden: Cancelled requests cannot be reopened or modified.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF OLD.status = 'Accepted' THEN
+        RAISE EXCEPTION 'Forbidden: Accepted requests can only be cancelled via cancel_accepted_request().'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF OLD.status = 'Declined' THEN
+        RAISE EXCEPTION 'Forbidden: Declined requests cannot be reopened or modified directly.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF OLD.status = 'Pending' AND NEW.status = 'Accepted' THEN
+        IF v_item_status <> 'Available' THEN
+            RAISE EXCEPTION 'Forbidden: Requests can only be accepted while the item is Available.'
+                USING ERRCODE = '42501';
+        END IF;
+        IF NEW.auto_declined_by_request_id IS NOT NULL THEN
+            RAISE EXCEPTION 'Forbidden: Cannot set auto_declined_by_request_id on an Accepted request.'
+                USING ERRCODE = '42501';
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM public.item_requests r
+            WHERE r.item_id = NEW.item_id
+              AND r.status = 'Accepted'
+              AND r.id <> NEW.id
+        ) THEN
+            RAISE EXCEPTION 'Forbidden: Another request for this item is already Accepted.'
+                USING ERRCODE = '42501';
+        END IF;
+        RETURN NEW;
+    END IF;
+
+    IF OLD.status = 'Pending' AND NEW.status = 'Declined' THEN
+        IF NEW.auto_declined_by_request_id IS NULL THEN
+            RETURN NEW;
+        END IF;
+
+        IF NEW.auto_declined_by_request_id <> NEW.id AND EXISTS (
+            SELECT 1 FROM public.item_requests r
+            WHERE r.id = NEW.auto_declined_by_request_id
+              AND r.item_id = NEW.item_id
+              AND r.status = 'Accepted'
+        ) THEN
+            RETURN NEW;
+        END IF;
+
+        RAISE EXCEPTION 'Forbidden: Invalid auto_declined_by_request_id reference.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF NEW.status = 'Cancelled' THEN
+        RAISE EXCEPTION 'Forbidden: Only Accepted requests can be cancelled via cancel_accepted_request().'
+            USING ERRCODE = '42501';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS prevent_invalid_request_updates ON public.item_requests;
+CREATE TRIGGER prevent_invalid_request_updates
+    BEFORE UPDATE ON public.item_requests
+    FOR EACH ROW EXECUTE FUNCTION public.prevent_invalid_request_updates();
+
+CREATE OR REPLACE FUNCTION public.cancel_accepted_request(p_request_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_caller UUID;
+    v_request public.item_requests%ROWTYPE;
+    v_item public.items%ROWTYPE;
+    v_new_count INTEGER;
+    v_reopened_count INTEGER;
+BEGIN
+    v_caller := auth.uid();
+    IF v_caller IS NULL THEN
+        RAISE EXCEPTION 'Authentication required.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT * INTO v_request
+    FROM public.item_requests
+    WHERE id = p_request_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Request not found.'
+            USING ERRCODE = 'P0002';
+    END IF;
+
+    SELECT * INTO v_item
+    FROM public.items
+    WHERE id = v_request.item_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Item not found.'
+            USING ERRCODE = 'P0002';
+    END IF;
+
+    IF v_item.donor_id <> v_caller THEN
+        RAISE EXCEPTION 'Forbidden: Only the item donor can cancel an accepted request.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF v_item.status = 'Given' THEN
+        RAISE EXCEPTION 'Forbidden: Cannot cancel an accepted request after the item is Given.'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF v_item.status <> 'Reserved' THEN
+        RAISE EXCEPTION 'Only a Reserved item''s accepted request can be cancelled.';
+    END IF;
+
+    IF v_request.status <> 'Accepted' THEN
+        RAISE EXCEPTION 'Only an Accepted request can be cancelled.';
+    END IF;
+
+    IF v_item.accepted_cancellation_count >= 2 THEN
+        RAISE EXCEPTION 'Cancellation limit reached: an accepted request can only be cancelled 2 times per item.';
+    END IF;
+
+    v_new_count := v_item.accepted_cancellation_count + 1;
+
+    PERFORM set_config('giveloop.in_cancel_accepted_request', 'true', true);
+
+    UPDATE public.item_requests
+    SET status = 'Cancelled',
+        auto_declined_by_request_id = NULL
+    WHERE id = p_request_id;
+
+    UPDATE public.item_requests
+    SET status = 'Pending',
+        auto_declined_by_request_id = NULL
+    WHERE item_id = v_item.id
+      AND status = 'Declined'
+      AND auto_declined_by_request_id = p_request_id;
+    GET DIAGNOSTICS v_reopened_count = ROW_COUNT;
+
+    UPDATE public.items
+    SET status = 'Available',
+        accepted_cancellation_count = v_new_count
+    WHERE id = v_item.id;
+
+    PERFORM set_config('giveloop.in_cancel_accepted_request', 'false', true);
+
+    RETURN jsonb_build_object(
+        'item_id', v_item.id,
+        'request_id', p_request_id,
+        'accepted_cancellation_count', v_new_count,
+        'remaining_cancellations', 2 - v_new_count,
+        'reopened_requests_count', v_reopened_count
+    );
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.cancel_accepted_request(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.cancel_accepted_request(UUID) TO authenticated;
 
 DROP TRIGGER IF EXISTS set_requests_updated_at ON public.item_requests;
 CREATE TRIGGER set_requests_updated_at
@@ -215,8 +552,8 @@ DROP POLICY IF EXISTS "Donors can update their own items" ON public.items;
 CREATE POLICY "Donors can update their own items"
     ON public.items FOR UPDATE
     TO authenticated
-    USING (auth.uid() = donor_id)
-    WITH CHECK (auth.uid() = donor_id);
+    USING (auth.uid() = donor_id AND status = 'Available')
+    WITH CHECK (auth.uid() = donor_id AND status IN ('Available', 'Reserved'));
 
 DROP POLICY IF EXISTS "Donors can delete their own items" ON public.items;
 CREATE POLICY "Donors can delete their own items"
@@ -250,14 +587,17 @@ DROP POLICY IF EXISTS "Donors and requesters can update requests" ON public.item
 -- Only the item's donor can update a request (accept, decline, or any other change).
 -- Requesters cannot update their own requests after creation, which prevents a
 -- requester from flipping their own Pending request to Accepted.
+DROP POLICY IF EXISTS "Donors can update requests for their items" ON public.item_requests;
 CREATE POLICY "Donors can update requests for their items"
     ON public.item_requests FOR UPDATE
     TO authenticated
     USING (
-        auth.uid() IN (SELECT donor_id FROM public.items WHERE public.items.id = item_requests.item_id)
+        status = 'Pending'
+        AND auth.uid() IN (SELECT donor_id FROM public.items WHERE public.items.id = item_requests.item_id)
     )
     WITH CHECK (
-        auth.uid() IN (SELECT donor_id FROM public.items WHERE public.items.id = item_requests.item_id)
+        status IN ('Accepted', 'Declined')
+        AND auth.uid() IN (SELECT donor_id FROM public.items WHERE public.items.id = item_requests.item_id)
     );
 
 -- ------------------------------------------------------------------------------

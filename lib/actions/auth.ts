@@ -1,5 +1,6 @@
 "use server";
 
+import { isSafeRedirect } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema, signupSchema } from "@/lib/validations";
 import { revalidatePath } from "next/cache";
@@ -16,7 +17,8 @@ export async function signInAction(
 ): Promise<AuthActionResult> {
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
-  const redirectTo = (formData.get("redirectTo") as string) || "/dashboard";
+  const rawRedirect = formData.get("redirectTo") as string;
+  const redirectTo = isSafeRedirect(rawRedirect) ? rawRedirect : "/dashboard";
 
   const validation = loginSchema.safeParse({ email, password });
   if (!validation.success) {
@@ -46,7 +48,8 @@ export async function signUpAction(
   const password = formData.get("password") as string;
   const city = formData.get("city") as string;
   const phone = (formData.get("phone") as string) || "";
-  const redirectTo = (formData.get("redirectTo") as string) || "/dashboard";
+  const rawRedirect = formData.get("redirectTo") as string;
+  const redirectTo = isSafeRedirect(rawRedirect) ? rawRedirect : "/dashboard";
 
   const validation = signupSchema.safeParse({
     fullName,

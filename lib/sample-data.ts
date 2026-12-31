@@ -15,6 +15,7 @@ export const SAMPLE_ITEMS: Item[] = [
       "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=800&q=80",
     ],
     status: "Available",
+    accepted_cancellation_count: 0,
     is_reported: false,
     created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     updated_at: new Date().toISOString(),
@@ -24,9 +25,12 @@ export const SAMPLE_ITEMS: Item[] = [
       city: "Bengaluru",
       avatar_url:
         "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&h=200&q=80",
-      phone: "+91 98765 43210",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      contact: {
+        profile_id: "11111111-1111-1111-1111-111111111111",
+        phone: "+91 98765 43210",
+      },
     },
   },
   {
@@ -43,6 +47,7 @@ export const SAMPLE_ITEMS: Item[] = [
       "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=800&q=80",
     ],
     status: "Available",
+    accepted_cancellation_count: 0,
     is_reported: false,
     created_at: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
     updated_at: new Date().toISOString(),
@@ -52,9 +57,12 @@ export const SAMPLE_ITEMS: Item[] = [
       city: "Bengaluru",
       avatar_url:
         "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&h=200&q=80",
-      phone: "+91 98450 12345",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      contact: {
+        profile_id: "22222222-2222-2222-2222-222222222222",
+        phone: "+91 98450 12345",
+      },
     },
   },
   {
@@ -71,6 +79,7 @@ export const SAMPLE_ITEMS: Item[] = [
       "https://images.unsplash.com/photo-1505797149-43b0069ec26b?auto=format&fit=crop&w=800&q=80",
     ],
     status: "Available",
+    accepted_cancellation_count: 0,
     is_reported: false,
     created_at: new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString(),
     updated_at: new Date().toISOString(),
@@ -80,9 +89,12 @@ export const SAMPLE_ITEMS: Item[] = [
       city: "Bengaluru",
       avatar_url:
         "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&h=200&q=80",
-      phone: "+91 98765 43210",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      contact: {
+        profile_id: "11111111-1111-1111-1111-111111111111",
+        phone: "+91 98765 43210",
+      },
     },
   },
   {
@@ -98,6 +110,7 @@ export const SAMPLE_ITEMS: Item[] = [
       "https://images.unsplash.com/photo-1544923246-77307dd654cb?auto=format&fit=crop&w=800&q=80",
     ],
     status: "Available",
+    accepted_cancellation_count: 0,
     is_reported: false,
     created_at: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(),
     updated_at: new Date().toISOString(),
@@ -107,9 +120,12 @@ export const SAMPLE_ITEMS: Item[] = [
       city: "Delhi",
       avatar_url:
         "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=200&h=200&q=80",
-      phone: "+91 99887 76655",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      contact: {
+        profile_id: "44444444-4444-4444-4444-444444444444",
+        phone: "+91 99887 76655",
+      },
     },
   },
   {
@@ -125,6 +141,7 @@ export const SAMPLE_ITEMS: Item[] = [
       "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=800&q=80",
     ],
     status: "Available",
+    accepted_cancellation_count: 0,
     is_reported: false,
     created_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
     updated_at: new Date().toISOString(),
@@ -134,9 +151,12 @@ export const SAMPLE_ITEMS: Item[] = [
       city: "Mumbai",
       avatar_url:
         "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=200&h=200&q=80",
-      phone: "+91 91234 56789",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      contact: {
+        profile_id: "33333333-3333-3333-3333-333333333333",
+        phone: "+91 91234 56789",
+      },
     },
   },
   {
@@ -152,6 +172,7 @@ export const SAMPLE_ITEMS: Item[] = [
       "https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&w=800&q=80",
     ],
     status: "Available",
+    accepted_cancellation_count: 0,
     is_reported: false,
     created_at: new Date(Date.now() - 27 * 60 * 60 * 1000).toISOString(),
     updated_at: new Date().toISOString(),
@@ -161,9 +182,12 @@ export const SAMPLE_ITEMS: Item[] = [
       city: "Bengaluru",
       avatar_url:
         "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&h=200&q=80",
-      phone: "+91 98765 43210",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      contact: {
+        profile_id: "11111111-1111-1111-1111-111111111111",
+        phone: "+91 98765 43210",
+      },
     },
   },
   {
@@ -179,6 +203,7 @@ export const SAMPLE_ITEMS: Item[] = [
       "https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?auto=format&fit=crop&w=800&q=80",
     ],
     status: "Available",
+    accepted_cancellation_count: 0,
     is_reported: false,
     created_at: new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString(),
     updated_at: new Date().toISOString(),
@@ -188,9 +213,12 @@ export const SAMPLE_ITEMS: Item[] = [
       city: "Bengaluru",
       avatar_url:
         "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&h=200&q=80",
-      phone: "+91 98450 12345",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      contact: {
+        profile_id: "22222222-2222-2222-2222-222222222222",
+        phone: "+91 98450 12345",
+      },
     },
   },
   {
@@ -206,6 +234,7 @@ export const SAMPLE_ITEMS: Item[] = [
       "https://images.unsplash.com/photo-1576995853123-5a10305d93c0?auto=format&fit=crop&w=800&q=80",
     ],
     status: "Available",
+    accepted_cancellation_count: 0,
     is_reported: false,
     created_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
     updated_at: new Date().toISOString(),
@@ -215,9 +244,12 @@ export const SAMPLE_ITEMS: Item[] = [
       city: "Mumbai",
       avatar_url:
         "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=200&h=200&q=80",
-      phone: "+91 91234 56789",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      contact: {
+        profile_id: "33333333-3333-3333-3333-333333333333",
+        phone: "+91 91234 56789",
+      },
     },
   },
 ];

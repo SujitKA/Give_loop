@@ -9,9 +9,18 @@ import {
   ChevronRight,
   Clock,
   MapPin,
+  Phone,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { formatRelativeTime } from "@/lib/utils";
+
+function getContactPhone(
+  contact: { phone?: string | null } | { phone?: string | null }[] | null | undefined
+): string | null {
+  if (!contact) return null;
+  const row = Array.isArray(contact) ? contact[0] : contact;
+  return row?.phone || null;
+}
 
 async function getDashboardData() {
   const supabase = await createClient();
@@ -21,20 +30,18 @@ async function getDashboardData() {
 
   if (!user) return null;
 
-  // Fetch user's donations
+  // Fetch user's donations (only request status is needed for pending count)
   const { data: myItems } = await supabase
     .from("items")
-    .select(
-      "*, requests:item_requests(requester_id, status, created_at, requester:profiles(full_name, city, phone))"
-    )
+    .select("*, requests:item_requests(status)")
     .eq("donor_id", user.id)
     .order("created_at", { ascending: false });
 
-  // Fetch user's requests
+  // Fetch user's requests (contact phone is RLS-restricted to Accepted counterparts only)
   const { data: myRequests } = await supabase
     .from("item_requests")
     .select(
-      "*, item:items(*, donor:profiles(full_name, city, phone))"
+      "*, item:items(*, donor:profiles(full_name, city, contact:profile_contacts(phone)))"
     )
     .eq("requester_id", user.id)
     .order("created_at", { ascending: false });
@@ -180,6 +187,14 @@ export default async function DashboardPage() {
                           >
                             View
                           </Link>
+                          {item.status === "Available" && (
+                            <Link
+                              href={`/dashboard/edit/${item.id}`}
+                              className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline px-3 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
+                            >
+                              Edit
+                            </Link>
+                          )}
                           <Link
                             href={`/dashboard/manage/${item.id}`}
                             className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline px-3 py-1 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
@@ -230,6 +245,8 @@ export default async function DashboardPage() {
                         ? "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 border-amber-100 dark:border-amber-900"
                         : req.status === "Accepted"
                         ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/20 border-emerald-100 dark:border-emerald-900"
+                        : req.status === "Cancelled"
+                        ? "text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
                         : "text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border-rose-100 dark:border-rose-900";
                     return (
                       <div
@@ -265,24 +282,35 @@ export default async function DashboardPage() {
                             </Link>
                           )}
                         </div>
-                        {req.status === "Accepted" && item?.donor && (
-                          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-start gap-3">
-                            <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
-                              {item.donor.full_name?.[0]?.toUpperCase() || "U"}
+                        {req.status === "Accepted" && item?.donor && (() => {
+                          const donorName = item.donor.full_name || "Community Member";
+                          const donorPhone = getContactPhone(item.donor.contact);
+                          return (
+                            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-start gap-3">
+                              <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                                {donorName[0]?.toUpperCase() || "U"}
+                              </div>
+                              <div className="flex flex-col gap-1 min-w-0">
+                                <span className="text-[11px] font-medium uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                                  Donor contact revealed
+                                </span>
+                                <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                  {donorName}
+                                </span>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                                  <span className="flex items-center gap-1">
+                                    <MapPin className="w-3 h-3 shrink-0" />
+                                    {item.donor.city}
+                                  </span>
+                                  <span className="flex items-center gap-1 truncate">
+                                    <Phone className="w-3 h-3 shrink-0" />
+                                    {donorPhone || "Not provided"}
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-                            <div className="flex flex-col gap-1 min-w-0">
-                              <span className="text-sm font-medium text-slate-900 dark:text-white">
-                                Donor contact revealed
-                              </span>
-                              <span className="text-xs text-slate-500 dark:text-slate-400">
-                                {item.donor.city}
-                              </span>
-                              <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                Phone: {item.donor.phone || "Not provided"}
-                              </span>
-                            </div>
-                          </div>
-                        )}
+                          );
+                        })()}
                       </div>
                     );
                   })}

@@ -9,6 +9,20 @@ export interface RequestActionResult {
   success?: boolean;
 }
 
+export interface MarkAsGivenResult {
+  success: boolean;
+  error?: string;
+  message?: string;
+}
+
+export interface CancelAcceptedResult {
+  success: boolean;
+  error?: string;
+  acceptedCancellationCount?: number;
+  remainingCancellations?: number;
+  reopenedRequestsCount?: number;
+}
+
 export async function createItemRequestAction(
   prevState: RequestActionResult | null,
   formData: FormData
@@ -97,6 +111,14 @@ export async function updateRequestAction(
   }
 
   if (action === "accept") {
+    if (request.status !== "Pending") {
+      return { error: "Only pending requests can be accepted" };
+    }
+
+    if (request.item.status !== "Available") {
+      return { error: "This item is no longer available" };
+    }
+
     // Accept this request
     const { error } = await supabase
       .from("item_requests")
@@ -108,19 +130,36 @@ export async function updateRequestAction(
     }
 
     // Mark the item as Reserved
-    await supabase
+    const { error: itemUpdateError } = await supabase
       .from("items")
       .update({ status: "Reserved" })
       .eq("id", request.item_id);
 
-    // Decline all other pending requests for this item
-    await supabase
+    if (itemUpdateError) {
+      return { error: itemUpdateError.message };
+    }
+
+    // Decline all other pending requests for this item and record which accept caused it
+    // so only these auto-declined rows return to Pending if this accept is cancelled.
+    const { error: siblingError } = await supabase
       .from("item_requests")
-      .update({ status: "Declined" })
+      .update({
+        status: "Declined",
+        auto_declined_by_request_id: requestId,
+      })
       .eq("item_id", request.item_id)
       .eq("status", "Pending")
       .neq("id", requestId);
+
+    if (siblingError) {
+      return { error: siblingError.message };
+    }
   } else if (action === "decline") {
+    if (request.status !== "Pending") {
+      return { error: "Only pending requests can be declined" };
+    }
+
+    // Manual decline leaves auto_declined_by_request_id = NULL so it will never reopen on cancel
     const { error } = await supabase
       .from("item_requests")
       .update({ status: "Declined" })
@@ -133,6 +172,7 @@ export async function updateRequestAction(
     return { error: "Invalid action" };
   }
 
+  revalidatePath("/");
   revalidatePath("/dashboard");
   revalidatePath(`/dashboard/manage/${request.item_id}`);
   revalidatePath(`/items/${request.item_id}`);
@@ -175,4 +215,87 @@ export async function createReportAction(
 
   revalidatePath(`/items/${itemId}`);
   return { success: true };
+}
+
+/**
+ * Mark an item as "Given" and decline all its pending requests.
+ * Only the item's donor may run this.
+ * RLS and an explicit guard enforce this.
+ */
+export async function markItemGivenAction(itemId: string): Promise<MarkAsGivenResult> {
+  const supabase = await createClient();
+
+  // Fetch the item to verify donor_id
+  const { data: item, error: itemError } = await supabase
+    .from("items")
+    .select("donor_id")
+    .eq("id", itemId)
+    .single();
+
+  if (itemError) {
+    return { success: false, error: itemError.message };
+  }
+
+  // Explicit guard: only the donor may run this
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || item.donor_id !== user.id) {
+    return { success: false, error: "Forbidden: You are not the donor of this item." };
+  }
+
+  // Run the database function
+  const { data, error } = await supabase.rpc("mark_item_as_given", { item_id: itemId });
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  revalidatePath("/dashboard");
+  return { success: true, message: data as string };
+}
+
+/**
+ * Cancel an Accepted request using the atomic database function.
+ * Enforces owner check, non-Given status, max 2 cancellations per item,
+ * immediate phone access revocation, and restores only auto-declined siblings.
+ */
+export async function cancelAcceptedRequestAction(
+  requestId: string
+): Promise<CancelAcceptedResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, error: "You must be signed in to cancel a request." };
+  }
+
+  const { data, error } = await supabase.rpc("cancel_accepted_request", {
+    p_request_id: requestId,
+  });
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  const payload = data as {
+    item_id: string;
+    accepted_cancellation_count: number;
+    remaining_cancellations: number;
+    reopened_requests_count: number;
+  };
+
+  revalidatePath("/");
+  revalidatePath("/dashboard");
+  if (payload?.item_id) {
+    revalidatePath(`/dashboard/manage/${payload.item_id}`);
+    revalidatePath(`/items/${payload.item_id}`);
+  }
+
+  return {
+    success: true,
+    acceptedCancellationCount: payload?.accepted_cancellation_count,
+    remainingCancellations: payload?.remaining_cancellations,
+    reopenedRequestsCount: payload?.reopened_requests_count,
+  };
 }
