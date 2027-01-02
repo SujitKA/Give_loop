@@ -30,8 +30,18 @@ export function formatRelativeTime(dateString: string): string {
 
 export function isSafeRedirect(path: string | null | undefined): boolean {
   if (!path) return false;
+
   // Must start with '/' and NOT '//' (protocol-relative)
-  return path.startsWith('/') && !path.startsWith('//');
+  // Reject backslashes '\', control characters, and any URL that resolves to another origin.
+  // Checking for \n, \r, \t, etc via control char regex \x00-\x1f\x7f
+  const invalidChars = /[\x00-\x1f\x7f\\]/;
+
+  return (
+    path.startsWith('/') &&
+    !path.startsWith('//') &&
+    !path.startsWith('/\\') &&
+    !invalidChars.test(path)
+  );
 }
 
 /**

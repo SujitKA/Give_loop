@@ -85,13 +85,15 @@ Open [http://localhost:3000](http://localhost:3000).
 Run these in the Supabase SQL Editor, in this order. The full sequence has not yet been tested on an empty project.
 
 1. `supabase/schema.sql`
-2. `supabase/migrations/20261228_add_profile_contacts.sql`
-	3. `supabase/seed.sql` (sample data)
+2. `supabase/seed.sql`
+3. `supabase/migrations/20261228_add_profile_contacts.sql`
 4. `supabase/migrations/20261230_add_demo_users.sql`
 5. `supabase/migrations/20270101_add_mark_item_given.sql`
 6. `supabase/migrations/20270102_protect_item_edits.sql`
-7. `supabase/migrations/20270104_add_cancelled_request_status.sql` (run on its own)
+7. `supabase/migrations/20270104_add_cancelled_request_status.sql`
 8. `supabase/migrations/20270105_cancel_accepted_request.sql`
+9. `supabase/migrations/20270106_recreate_request_policy.sql`
+10. `supabase/migrations/20270107_migrate_phone_numbers.sql`
 
 For Google sign-in, enable Google under **Authentication → Providers**.
 
