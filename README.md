@@ -86,7 +86,7 @@ Run these in the Supabase SQL Editor, in this order. The full sequence has not y
 
 1. `supabase/schema.sql`
 2. `supabase/migrations/20261228_add_profile_contacts.sql`
-3. `supabase/seed.sql` (sample data; change the demo password in this file first)
+	3. `supabase/seed.sql` (sample data)
 4. `supabase/migrations/20261230_add_demo_users.sql`
 5. `supabase/migrations/20270101_add_mark_item_given.sql`
 6. `supabase/migrations/20270102_protect_item_edits.sql`

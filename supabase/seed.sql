@@ -13,7 +13,6 @@ DECLARE
     item3_id UUID := 'a3333333-3333-3333-3333-333333333333';
 BEGIN
     -- 1. Create 4 demo auth users if they don't already exist
-    -- Password for all demo accounts: Password123!
     INSERT INTO auth.users (
         instance_id,
         id,
@@ -33,7 +32,7 @@ BEGIN
         'authenticated',
         'authenticated',
         'aravind@giveloop.demo',
-        crypt('Password123!', gen_salt('bf')),
+        crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf')),
         now(),
         '{"provider":"email","providers":["email"]}',
         '{"full_name":"Aravind Sharma","city":"Bengaluru","phone":"+91 98765 43210"}',
@@ -46,7 +45,7 @@ BEGIN
         'authenticated',
         'authenticated',
         'priya@giveloop.demo',
-        crypt('Password123!', gen_salt('bf')),
+        crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf')),
         now(),
         '{"provider":"email","providers":["email"]}',
         '{"full_name":"Priya Nair","city":"Bengaluru","phone":"+91 98450 12345"}',
@@ -59,7 +58,7 @@ BEGIN
         'authenticated',
         'authenticated',
         'rohan@giveloop.demo',
-        crypt('Password123!', gen_salt('bf')),
+        crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf')),
         now(),
         '{"provider":"email","providers":["email"]}',
         '{"full_name":"Rohan Verma","city":"Mumbai","phone":"+91 91234 56789"}',
@@ -72,7 +71,7 @@ BEGIN
         'authenticated',
         'authenticated',
         'sneha@giveloop.demo',
-        crypt('Password123!', gen_salt('bf')),
+        crypt(encode(gen_random_bytes(32), 'hex'), gen_salt('bf')),
         now(),
         '{"provider":"email","providers":["email"]}',
         '{"full_name":"Sneha Patel","city":"Delhi","phone":"+91 99887 76655"}',

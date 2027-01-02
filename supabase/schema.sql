@@ -546,7 +546,10 @@ DROP POLICY IF EXISTS "Authenticated users can create items" ON public.items;
 CREATE POLICY "Authenticated users can create items"
     ON public.items FOR INSERT
     TO authenticated
-    WITH CHECK (auth.uid() = donor_id);
+    WITH CHECK (
+        auth.uid() = donor_id AND
+        EXISTS (SELECT 1 FROM public.profile_contacts WHERE profile_id = auth.uid())
+    );
 
 DROP POLICY IF EXISTS "Donors can update their own items" ON public.items;
 CREATE POLICY "Donors can update their own items"
@@ -579,7 +582,8 @@ CREATE POLICY "Authenticated users can create requests"
     TO authenticated
     WITH CHECK (
         auth.uid() = requester_id AND
-        auth.uid() NOT IN (SELECT donor_id FROM public.items WHERE public.items.id = item_requests.item_id)
+        auth.uid() NOT IN (SELECT donor_id FROM public.items WHERE public.items.id = item_requests.item_id) AND
+        EXISTS (SELECT 1 FROM public.profile_contacts WHERE profile_id = auth.uid())
     );
 
 DROP POLICY IF EXISTS "Donors and requesters can update requests" ON public.item_requests;

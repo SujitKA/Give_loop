@@ -7,7 +7,7 @@ import { signInAction } from "@/lib/actions/auth";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { RotateCcw, AlertCircle, Sparkles, Loader2 } from "lucide-react";
+import { RotateCcw, AlertCircle, Loader2 } from "lucide-react";
 import { isSafeRedirect } from "@/lib/utils";
 
 function LoginForm() {
@@ -20,12 +20,6 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(urlError);
   const [isPending, startTransition] = useTransition();
-
-  const handleDemoFill = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword("Password123!");
-    setErrorMessage(null);
-  };
 
   const handleGoogleLogin = async () => {
     try {
@@ -82,37 +76,6 @@ function LoginForm() {
           <span>{errorMessage}</span>
         </div>
       )}
-
-      {/* Demo Accounts Quick-Fill Pill (Viva / Grader feature) */}
-      <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/40 text-xs">
-        <div className="flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300 mb-1.5">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Quick Demo Accounts (for Evaluator / Demo)</span>
-        </div>
-        <p className="text-slate-600 dark:text-slate-400 mb-2">
-          Click to fill credentials (Password:{" "}
-          <code className="font-mono bg-white dark:bg-slate-800 px-1 py-0.5 rounded">
-            Password123!
-          </code>
-          ):
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => handleDemoFill("aravind@giveloop.demo")}
-            className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/50 transition-colors cursor-pointer"
-          >
-            Aravind (Donor)
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDemoFill("priya@giveloop.demo")}
-            className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/50 transition-colors cursor-pointer"
-          >
-            Priya (Student)
-          </button>
-        </div>
-      </div>
 
       {/* Google OAuth Button */}
       <button
