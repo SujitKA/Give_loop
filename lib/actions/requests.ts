@@ -23,6 +23,11 @@ export interface CancelAcceptedResult {
   reopenedRequestsCount?: number;
 }
 
+export interface DeleteItemResult {
+  success: boolean;
+  error?: string;
+}
+
 export async function createItemRequestAction(
   prevState: RequestActionResult | null,
   formData: FormData
@@ -298,4 +303,70 @@ export async function cancelAcceptedRequestAction(
     remainingCancellations: payload?.remaining_cancellations,
     reopenedRequestsCount: payload?.reopened_requests_count,
   };
+}
+
+/**
+ * Permanently delete a listing and its associated images.
+ * Authorization is enforced via RLS.
+ */
+export async function deleteItemAction(itemId: string): Promise<DeleteItemResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, error: "You must be signed in to delete a listing." };
+  }
+
+  // 1. Fetch item to get donor_id and image paths
+  const { data: item, error: fetchError } = await supabase
+    .from("items")
+    .select("donor_id, images")
+    .eq("id", itemId)
+    .single();
+
+  if (fetchError || !item) {
+    return { success: false, error: "Item not found." };
+  }
+
+  if (item.donor_id !== user.id) {
+    return { success: false, error: "Forbidden: You do not own this listing." };
+  }
+
+  // 2. Delete images from storage if they exist
+  if (item.images && item.images.length > 0) {
+    const filePaths = item.images.map((url: string) => {
+      // Extract the path after 'item-images/'
+      // URL format: https://.../storage/v1/object/public/item-images/item-images/filename.webp
+      // or similar. We need the path relative to the bucket.
+      const parts = url.split("/item-images/");
+      return parts.length > 1 ? `item-images/${parts[parts.length - 1]}` : null;
+    }).filter(Boolean) as string[];
+
+    if (filePaths.length > 0) {
+      await supabase.storage.from("item-images").remove(filePaths);
+    }
+  }
+
+  // 3. Delete item from database
+  const { error: deleteError, count } = await supabase
+    .from("items")
+    .delete({ count: "exact" })
+    .eq("id", itemId);
+
+  if (deleteError) {
+    return { success: false, error: deleteError.message };
+  }
+
+  if (count === 0) {
+    return {
+      success: false,
+      error: "nothing deleted (you may not have permission or the item does not exist)",
+    };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/dashboard");
+  return { success: true };
 }

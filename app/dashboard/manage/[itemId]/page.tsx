@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { updateRequestAction } from "@/lib/actions/requests";
 import { MarkGivenButton } from "@/components/items/MarkGivenButton";
 import { CancelAcceptedButton } from "@/components/items/CancelAcceptedButton";
+import { DeleteListingButton } from "@/components/items/DeleteListingButton";
 import { ChevronLeft, Mail, User, Clock, MapPin, Phone } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { formatRelativeTime } from "@/lib/utils";
@@ -122,6 +123,13 @@ export default async function ManageItemPage({
             >
               {item.status}
             </Badge>
+            <div className="w-px h-4 bg-slate-200 dark:bg-slate-800 mx-1" />
+            <DeleteListingButton
+              itemId={item.id}
+              variant="ghost"
+              size="sm"
+              className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+            />
           </div>
         </div>
 

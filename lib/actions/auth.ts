@@ -90,3 +90,34 @@ export async function signOutAction(): Promise<void> {
   revalidatePath("/", "layout");
   redirect("/login");
 }
+
+export async function completeProfileAction(
+  prevState: AuthActionResult | null,
+  formData: FormData
+): Promise<AuthActionResult> {
+  const phone = formData.get("phone") as string;
+  const rawNext = formData.get("next") as string;
+  const next = isSafeRedirect(rawNext) ? rawNext : "/dashboard";
+
+  if (!phone || !/^[0-9+\-\s()]{7,20}$/.test(phone)) {
+    return { error: "Please enter a valid phone number" };
+  }
+
+  const supabase = await createClient();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    return { error: "You must be signed in" };
+  }
+
+  const { error } = await supabase
+    .from("profile_contacts")
+    .upsert({ profile_id: user.id, phone: phone.trim() });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/", "layout");
+  redirect(next);
+}

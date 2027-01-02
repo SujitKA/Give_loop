@@ -12,6 +12,21 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data: contact } = await supabase
+          .from("profile_contacts")
+          .select("phone")
+          .eq("profile_id", user.id)
+          .single();
+
+        if (!contact || !contact.phone) {
+          return NextResponse.redirect(
+            new URL(`/complete-profile?next=${encodeURIComponent(next)}`, requestUrl.origin)
+          );
+        }
+      }
+
       return NextResponse.redirect(new URL(next, requestUrl.origin));
     }
   }
